@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Attendance Monitoring &amp; Analysis</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok: #10b981;
+      --ok-bg: #d1fae5;
+      --ok-text: #065f46;
+      --risk: #ef4444;
+      --risk-bg: #fee2e2;
+      --risk-text: #991b1b;
+      --warn: #f59e0b;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      padding: 20px 28px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+    }
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .topbar h1 { margin: 0; font-size: 1.45rem; font-weight: 700; }
+    .topbar p { margin: 4px 0 0; color: #cbd5e1; font-size: 0.9rem; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .threshold-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+    }
+    .threshold-box input {
+      width: 68px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.3);
+      font-weight: 600;
+      text-align: center;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-danger { background: var(--risk); color: #fff; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-ok:hover { background: #059669; }
+    .btn-ghost { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.25); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 22px 20px 56px; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+      font-size: 0.9rem;
+      display: none;
+      z-index: 100;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+    .kpi .value { font-size: 1.7rem; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-header h2 { margin: 0; font-size: 1.12rem; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; }
+    .chart-img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); background: #fff; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 600; color: #334155; }
+    tr:hover { background: #f8fafc; }
+    tr.risk-row { background: #fef2f2; }
+
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-risk { background: var(--risk-bg); color: var(--risk-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .ds-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .ds-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+    .ds-highlight {
+      border: 2px solid #93c5fd;
+      background: #eff6ff;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+    }
+    .pill-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill-links a {
+      text-decoration: none;
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .pill-links a:hover { background: #dbeafe; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1 id="courseTitle">Student Attendance Monitoring &amp; Analysis</h1>
+        <p>Lists &bull; Dictionaries &bull; Functions &bull; Stack (Undo) &bull; Queue (At-Risk Follow-Up) &bull; Pandas &bull; Matplotlib Bar Charts</p>
+      </div>
+      <div class="controls">
+        <div class="threshold-box">
+          <label for="thresholdInput">Threshold %</label>
+          <input id="thresholdInput" type="number" min="0" max="100" step="0.5" value="75" />
+          <button class="btn btn-primary" onclick="applyThreshold()">Apply</button>
+        </div>
+        <button id="headerUndoBtn" class="btn btn-ghost" onclick="undoLastAction()">Undo (Stack: 0)</button>
+        <button class="btn btn-ghost" onclick="resetSample()">Reset Sample</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <nav class="tabs">
+      <button class="tab-btn active" onclick="switchTab('charts', this)">Bar Charts &amp; Dashboard</button>
+      <button class="tab-btn" onclick="switchTab('record', this)">Record Attendance &amp; Students</button>
+      <button class="tab-btn" onclick="switchTab('analytics', this)">Pandas Tables &amp; Watchlist</button>
+      <button class="tab-btn" onclick="switchTab('structures', this)">Stack &amp; Queue Workflow</button>
+    </nav>
+
+    <!-- TAB 1: CHARTS -->
+    <section id="tab-charts" class="tab-panel active">
+      <div class="card">
+        <div class="card-header">
+          <h2>Executive 2x2 Attendance Bar Dashboard</h2>
+          <div class="pill-links">
+            <a href="/api/export/student_summary.csv">Download Student Summary CSV</a>
+            <a href="/api/export/students_below_threshold.csv">Download Below Threshold CSV</a>
+            <a href="/api/export/daily_attendance_summary.csv">Download Daily Summary CSV</a>
+            <a href="/api/export/attendance_matrix.csv">Download Matrix CSV</a>
+          </div>
+        </div>
+        <img id="chartDashboard" class="chart-img" alt="Attendance Executive Dashboard" />
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><h2>Individual Student Attendance %</h2></div>
+          <img id="chartIndividual" class="chart-img" alt="Individual Attendance Bar Chart" />
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>Session-by-Session Class Trend</h2></div>
+          <img id="chartDaily" class="chart-img" alt="Daily Attendance Trend Bar Chart" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>Status Breakdown per Student (Stacked Bar Chart)</h2></div>
+        <img id="chartBreakdown" class="chart-img" alt="Status Breakdown Stacked Bar Chart" />
+      </div>
+    </section>
+
+    <!-- TAB 2: RECORD ATTENDANCE & ADD STUDENT -->
+    <section id="tab-record" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Record Class Session Attendance</h2>
+            <button class="btn btn-secondary" onclick="markAllPresent()">Mark All Present</button>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="sessionDateInput">Session Date</label>
+              <input id="sessionDateInput" type="date" />
+            </div>
+            <div class="field">
+              <label for="sessionTopicInput">Topic (Optional)</label>
+              <input id="sessionTopicInput" type="text" placeholder="e.g., Stacks, Queues & Analytics" />
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height: 410px; overflow-y: auto; margin-bottom: 14px;">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Name</th><th>Department</th><th>Status</th></tr>
+              </thead>
+              <tbody id="attendanceEntryBody"></tbody>
+            </table>
+          </div>
+          <button class="btn btn-primary" onclick="submitAttendance()">Save Session Attendance (Pushes to Undo Stack)</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>Add / Update Student</h2></div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="stuIdInput">Student ID</label>
+              <input id="stuIdInput" type="text" placeholder="STU016" />
+            </div>
+            <div class="field">
+              <label for="stuNameInput">Full Name</label>
+              <input id="stuNameInput" type="text" placeholder="Riya Sharma" />
+            </div>
+            <div class="field">
+              <label for="stuRollInput">Roll No</label>
+              <input id="stuRollInput" type="text" placeholder="CS-116" />
+            </div>
+            <div class="field">
+              <label for="stuDeptInput">Department</label>
+              <input id="stuDeptInput" type="text" value="Computer Science" />
+            </div>
+            <div class="field">
+              <label for="stuEmailInput">Email</label>
+              <input id="stuEmailInput" type="email" placeholder="riya@university.edu" />
+            </div>
+          </div>
+          <button class="btn btn-ok" onclick="submitStudent()">Save Student</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PANDAS ANALYTICS -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Students Below Threshold (At-Risk Watchlist)</h2>
+          <span class="muted" id="belowSubtitle"></span>
+        </div>
+        <div class="table-wrap" id="belowTableWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Individual Attendance Percentages (Pandas Summary DataFrame)</h2>
+          <input id="studentSearch" type="text" placeholder="Filter by name or ID..." oninput="renderAnalyticsTables()" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;width:230px;" />
+        </div>
+        <div class="table-wrap" id="summaryTableWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>Session-by-Session Class Summary</h2></div>
+        <div class="table-wrap" id="dailyTableWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>Full Attendance Matrix (Students &times; Dates)</h2></div>
+        <div class="table-wrap" id="matrixTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STACK & QUEUE -->
+    <section id="tab-structures" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>LIFO Undo Stack (<code>AttendanceActionStack</code>)</h2>
+            <button id="stackUndoBtn" class="btn btn-danger" onclick="undoLastAction()">Undo Top Action (Pop)</button>
+          </div>
+          <p class="muted">Every attendance entry, student addition, or threshold change is pushed onto a <strong>LIFO Stack</strong> so recent edits can be rolled back cleanly.</p>
+          <div id="stackTopBox" class="ds-highlight"></div>
+          <ul id="stackList" class="ds-list"></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>FIFO At-Risk Follow-Up Queue (<code>AtRiskAlertQueue</code>)</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="enqueueAtRisk()">Enqueue Below-Threshold</button>
+              <button id="queueDequeueBtn" class="btn btn-ok" onclick="dequeueNext()">Process Next (Dequeue)</button>
+              <button class="btn btn-secondary" onclick="clearQueue()">Clear</button>
+            </div>
+          </div>
+          <p class="muted">Students below the attendance threshold enter this <strong>FIFO Queue</strong> (<code>collections.deque</code>) so advisors can follow up in order.</p>
+          <div id="queueFrontBox" class="ds-highlight"></div>
+          <h3 style="font-size:0.95rem;margin:12px 0 8px;">Pending in Queue</h3>
+          <ul id="queueList" class="ds-list"></ul>
+          <h3 style="font-size:0.95rem;margin:16px 0 8px;">Recently Processed (Dequeued)</h3>
+          <ul id="queueProcessedList" class="ds-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let appData = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + tabId).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    async function apiCall(url, method = "GET", body = null) {
+      const opts = { method, headers: { "Content-Type": "application/json" } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Request failed");
+      return data;
+    }
+
+    function renderAll(data) {
+      appData = data;
+      document.getElementById("courseTitle").textContent = data.course_name;
+      document.getElementById("thresholdInput").value = data.threshold_pct;
+
+      const s = data.class_summary;
+      const p = data.pandas_stats;
+      const hi = s.highest_attendance ? `${s.highest_attendance.name} (${s.highest_attendance.attendance_pct}%)` : "N/A";
+      const lo = s.lowest_attendance ? `${s.lowest_attendance.name} (${s.lowest_attendance.attendance_pct}%)` : "N/A";
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi"><div class="label">Total Students</div><div class="value">${s.total_students}</div><div class="sub">${s.total_sessions} recorded sessions</div></div>
+        <div class="kpi"><div class="label">Class Average</div><div class="value">${p.mean_pct.toFixed(2)}%</div><div class="sub">Median: ${p.median_pct.toFixed(2)}% | Std: ${p.std_pct.toFixed(2)}%</div></div>
+        <div class="kpi"><div class="label">Compliance Rate</div><div class="value" style="color:var(--ok);">${p.compliance_rate_pct.toFixed(1)}%</div><div class="sub">${p.above_count} meeting &ge; ${data.threshold_pct}%</div></div>
+        <div class="kpi"><div class="label">Below Threshold</div><div class="value" style="color:var(--risk);">${p.below_count}</div><div class="sub">Top: ${hi}<br/>Lowest: ${lo}</div></div>
+        <div class="kpi"><div class="label">Stack / Queue State</div><div class="value">${data.undo_stack.size} / ${data.alert_queue.size}</div><div class="sub">Undo Stack &bull; Follow-Up Queue</div></div>
+      `;
+
+      const v = data.chart_version;
+      document.getElementById("chartDashboard").src = `/charts/attendance_dashboard.png?v=${v}`;
+      document.getElementById("chartIndividual").src = `/charts/individual_attendance_bar.png?v=${v}`;
+      document.getElementById("chartDaily").src = `/charts/daily_attendance_trend_bar.png?v=${v}`;
+      document.getElementById("chartBreakdown").src = `/charts/status_breakdown_stacked_bar.png?v=${v}`;
+
+      renderAttendanceForm(data.students);
+      renderAnalyticsTables();
+      renderDataStructures(data.undo_stack, data.alert_queue);
+    }
+
+    function renderAttendanceForm(students) {
+      const dateInput = document.getElementById("sessionDateInput");
+      if (!dateInput.value) {
+        dateInput.value = new Date().toISOString().slice(0, 10);
+      }
+      const tbody = document.getElementById("attendanceEntryBody");
+      tbody.innerHTML = students.map(st => `
+        <tr>
+          <td><strong>${st.student_id}</strong></td>
+          <td>${st.name}</td>
+          <td>${st.department}</td>
+          <td>
+            <select class="att-status-select" data-sid="${st.student_id}">
+              <option value="P" selected>P — Present</option>
+              <option value="L">L — Late (0.75)</option>
+              <option value="E">E — Excused</option>
+              <option value="A">A — Absent</option>
+            </select>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function markAllPresent() {
+      document.querySelectorAll(".att-status-select").forEach(sel => { sel.value = "P"; });
+      showToast("Marked all students Present (click Save to record).");
+    }
+
+    function buildTable(cols, rows, highlightRisk = false) {
+      if (!rows.length) return `<p class="muted">No records available.</p>`;
+      const thead = `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
+      const tbody = rows.map(r => {
+        const isRisk = highlightRisk && r["Status"] === "AT RISK";
+        const tds = cols.map(c => {
+          const val = r[c];
+          if (c === "Status") {
+            const cls = val === "AT RISK" ? "badge-risk" : "badge-ok";
+            return `<td><span class="badge ${cls}">${val}</span></td>`;
+          }
+          if (c === "Attendance %" || c === "Class Attendance %") {
+            return `<td><strong>${Number(val).toFixed(2)}%</strong></td>`;
+          }
+          return `<td>${val ?? "-"}</td>`;
+        }).join("");
+        return `<tr class="${isRisk ? "risk-row" : ""}">${tds}</tr>`;
+      }).join("");
+      return `<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+    }
+
+    function renderAnalyticsTables() {
+      if (!appData) return;
+      document.getElementById("belowSubtitle").textContent =
+        `${appData.below_threshold.length} student(s) currently below ${appData.threshold_pct}%`;
+
+      const belowCols = ["Student ID", "Roll No", "Name", "Department", "Attendance %", "Shortfall %", "Classes to Recover"];
+      document.getElementById("belowTableWrap").innerHTML = buildTable(belowCols, appData.below_threshold, true);
+
+      const query = (document.getElementById("studentSearch").value || "").toLowerCase();
+      const filteredSummary = appData.student_summary.filter(r =>
+        r["Name"].toLowerCase().includes(query) || r["Student ID"].toLowerCase().includes(query)
+      );
+      const sumCols = ["Student ID", "Roll No", "Name", "Department", "Sessions", "Present", "Late", "Excused", "Absent", "Attendance %", "Status", "Classes to Recover"];
+      document.getElementById("summaryTableWrap").innerHTML = buildTable(sumCols, filteredSummary, true);
+
+      const dailyCols = ["Date", "Topic", "Recorded", "Present", "Late", "Excused", "Absent", "Class Attendance %"];
+      document.getElementById("dailyTableWrap").innerHTML = buildTable(dailyCols, appData.daily_summary, false);
+
+      document.getElementById("matrixTableWrap").innerHTML = buildTable(appData.matrix_columns, appData.matrix_rows, false);
+    }
+
+    function renderDataStructures(stack, queue) {
+      document.getElementById("headerUndoBtn").textContent = `Undo (Stack: ${stack.size})`;
+      document.getElementById("stackUndoBtn").disabled = stack.size === 0;
+      document.getElementById("queueDequeueBtn").disabled = queue.size === 0;
+
+      document.getElementById("stackTopBox").innerHTML = stack.top
+        ? `<strong>Top of Stack (Next to Undo):</strong> [${stack.top.action_type}] ${stack.top.description} <span class="muted">(${stack.top.timestamp})</span>`
+        : `<strong>Stack is empty.</strong> Record attendance, add a student, or change threshold to push an entry.`;
+
+      document.getElementById("stackList").innerHTML = stack.items.length
+        ? stack.items.map((item, idx) => `
+            <li class="ds-item">
+              <span><strong>${idx === 0 ? "TOP &rarr; " : ""}[${item.action_type}]</strong> ${item.description}</span>
+              <span class="muted">${item.timestamp}</span>
+            </li>
+          `).join("")
+        : `<li class="muted">No undo history yet.</li>`;
+
+      document.getElementById("queueFrontBox").innerHTML = queue.front
+        ? `<strong>Front of Queue (Next to Dequeue):</strong> ${queue.front.name} (${queue.front.student_id}) &mdash; <strong>${queue.front.attendance_pct}%</strong> (needs ${queue.front.classes_to_recover} classes)`
+        : `<strong>Queue is empty.</strong> Click "Enqueue Below-Threshold" to populate the FIFO follow-up queue.`;
+
+      document.getElementById("queueList").innerHTML = queue.items.length
+        ? queue.items.map((item, idx) => `
+            <li class="ds-item">
+              <span><strong>${idx === 0 ? "FRONT &rarr; " : `#${idx + 1} `}${item.name}</strong> (${item.student_id}) &bull; ${item.attendance_pct}%</span>
+              <span class="badge badge-risk">Shortfall ${item.shortfall_pct}%</span>
+            </li>
+          `).join("")
+        : `<li class="muted">No students waiting in the queue.</li>`;
+
+      document.getElementById("queueProcessedList").innerHTML = queue.processed_log.length
+        ? queue.processed_log.map(item => `
+            <li class="ds-item">
+              <span><strong>${item.name}</strong> (${item.student_id}) followed up</span>
+              <span class="badge badge-ok">Processed ${item.processed_at}</span>
+            </li>
+          `).join("")
+        : `<li class="muted">No students processed yet.</li>`;
+    }
+
+    async function loadDashboard() {
+      try {
+        const data = await apiCall("/api/dashboard");
+        renderAll(data);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function applyThreshold() {
+      const val = parseFloat(document.getElementById("thresholdInput").value);
+      try {
+        const data = await apiCall("/api/threshold", "POST", { threshold_pct: val });
+        renderAll(data);
+        showToast(`Threshold updated to ${val.toFixed(1)}%.`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function submitAttendance() {
+      const sessionDate = document.getElementById("sessionDateInput").value;
+      const topic = document.getElementById("sessionTopicInput").value;
+      const statuses = {};
+      document.querySelectorAll(".att-status-select").forEach(sel => {
+        statuses[sel.dataset.sid] = sel.value;
+      });
+      try {
+        const data = await apiCall("/api/attendance", "POST", { session_date: sessionDate, topic, statuses });
+        renderAll(data);
+        showToast(`Saved attendance for ${sessionDate} and regenerated charts.`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function submitStudent() {
+      const payload = {
+        student_id: document.getElementById("stuIdInput").value,
+        name: document.getElementById("stuNameInput").value,
+        roll_no: document.getElementById("stuRollInput").value,
+        department: document.getElementById("stuDeptInput").value,
+        email: document.getElementById("stuEmailInput").value,
+      };
+      try {
+        const data = await apiCall("/api/students", "POST", payload);
+        renderAll(data);
+        showToast(`Saved student ${payload.student_id.toUpperCase()}.`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function undoLastAction() {
+      try {
+        const data = await apiCall("/api/stack/undo", "POST");
+        renderAll(data);
+        showToast(`Undid: ${data.undone_action}`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function enqueueAtRisk() {
+      try {
+        const data = await apiCall("/api/queue/enqueue-at-risk", "POST");
+        renderAll(data);
+        showToast(`Enqueued ${data.enqueued_count} new at-risk student(s).`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function dequeueNext() {
+      try {
+        const data = await apiCall("/api/queue/dequeue", "POST");
+        renderAll(data);
+        showToast(`Dequeued & processed: ${data.processed_student.name}`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function clearQueue() {
+      try {
+        const data = await apiCall("/api/queue/clear", "POST");
+        renderAll(data);
+        showToast("Cleared follow-up queue.");
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function resetSample() {
+      try {
+        const data = await apiCall("/api/reset-sample", "POST");
+        renderAll(data);
+        showToast("Reset to 15-student sample dataset.");
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
